@@ -31,7 +31,7 @@ def read_root():
 def check_db_health(db: Session = Depends(get_db)):
     try:
         # DB 연결 확인을 위한 최소 쿼리 실행
-        result = db.execute(text("SELECT * FROM spotlight.TB_DONG")).fetchone()
+        result = db.execute(text("SELECT 1")).fetchone()
         
         return {
             "status": "online",
@@ -48,7 +48,4 @@ if __name__ == "__main__":
     # 8088 포트로 서버 실행
     uvicorn.run("main:app", host="0.0.0.0", port=8088, reload=True)
 
-""" 
-아래에 실제 백엔드 연동 API 구현하면 됨.
- """
 
