@@ -3,12 +3,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from db.database import get_db
+from domain.dashboard.endpoint import router as dashboard_router
+
 
 app = FastAPI(title="Spotlight API")
 
-# React(Next.js) dev server origin. FastAPI does not serve any business
-# endpoints yet -- this app only exists so the frontend can verify CORS
-# wiring against a real backend process.
+# 프런트엔드 CORS 연동 
 origins = [
     "http://localhost:8087",
     "http://127.0.0.1:8087",
@@ -21,6 +21,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 대시보드 관련 API Router 등록
+app.include_router(dashboard_router)
 
 @app.get("/")
 def read_root():

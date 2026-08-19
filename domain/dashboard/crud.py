@@ -1,0 +1,41 @@
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+# model에서 필요한 모델 객체 가져오기 
+from domain.dashboard.models import (
+    District, # TB_DISTRICT
+    Dong,  # TB_DONG
+    SalesSummaryByGu,  # TB_SALES_SUMMARY_BY_GU_ATTR
+    SalesSummaryByDong, # TB_SALES_SUMMARY_BY_DONG_ATTR
+    Service, # TB_SERVICE
+    StoreSummaryByGu,  # TB_STORE_SUMMARY_BY_GU_SERVICE
+    StoreSummaryByDong, # TB_STORE_SUMMARY_BY_DONG_SERVICE
+
+)
+
+# 1. 분기별 총 추정 매출액 산정 
+def get_dashboard_total_sales(
+    db: Session,
+    district_name: str,
+    dong_name: str | None, # dong_name(행정동)은 null일 수도 있음
+    quarter: int,
+) -> int:
+    # 행정동이 있는 경우 -> 행정동 기준 총매출액 산출
+    if dong_name:
+        stmt = (
+            select(func.coalesce(func.sum(SalesSummaryByDong.monthly_sales_amt), 0))
+            .join(Dong, SalesSummaryByDong.dong_code == Dong.dong_code)
+            .where(Dong.dong_name == dong_name)
+            .where(SalesSummaryByDong.quarter_code == quarter)
+        )
+    # 행정동이 없는 경우 -> 자치구 기준 총매출액 산출
+    else:
+        stmt = (
+            select(func.coalesce(func.sum(SalesSummaryByGu.monthly_sales_amt), 0))
+            .join(District, SalesSummaryByGu.district_code == District.district_code)
+            .where(District.district_name == district_name)
+            .where(SalesSummaryByGu.quarter_code == quarter)
+        )
+    # scalar_one() : SQLAlchemy 쿼리 결과에서 정확히 하나 값을 가져올 때 사용
+    # all() 또는 scalars().all(): 여러 행을 가져올 때 사용
+    return int(db.execute(stmt).scalar_one())

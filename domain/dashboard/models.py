@@ -3,18 +3,23 @@ from sqlalchemy.orm import relationship
 from db.database import Base
 
 
+"""
+주의: SQLAlchemy ORM은 테이블을 매핑할 때 “이 행을 식별할 컬럼”이 반드시 필요
+FastAPI의 SQLAlchemy에서 중복되지 않고 null이 아닌 속성은 실제 PK가 아니어도 primary_key=True로 걸 수 있다.
+
+"""
 # 1. TB_DISTRICT 
 class District(Base):
     __tablename__ = "TB_DISTRICT"
 
-    district_code=Column(String(5), nullable=False)
+    district_code=Column(String(5), primary_key=True, index=True)
     district_name=Column(String(50), nullable=False)
 
 # 2. TB_DONG
 class Dong(Base):
     __tablename__ = "TB_DONG"
 
-    dong_code=Column(String(8), nullable=False)
+    dong_code=Column(String(8), primary_key=True, index=True)
     dong_name=Column(String(20), nullable=False)
     district_code=Column(String(5), nullable=False)
 
@@ -22,7 +27,7 @@ class Dong(Base):
 class Service(Base):
     __tablename__ = "TB_SERVICE"
 
-    service_code=Column(String(8), nullable=False)
+    service_code=Column(String(8), primary_key=True, index=True)
     Service_name=Column(String(50), nullable=False)   
 
 # 4. TB_SALES_SUMMARY_BY_GU_ATTR
