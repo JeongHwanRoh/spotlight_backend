@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from db.database import get_db
 from domain.dashboard import crud
-from domain.dashboard.schemas import DashboardTotalSalesResponse
+from domain.dashboard.schemas import DashboardServiceSalesRankResponse, DashboardTotalSalesResponse
 
 # API Router 지정 
 router = APIRouter(
@@ -28,4 +28,20 @@ def read_dashboard_total_sales(
         
     )
         return DashboardTotalSalesResponse(totalSales=total_sales)
+
+# 2. 총 추정매출액 TOP5 업종 조회 API
+@router.get("/topFiveServiceBySales", response_model=DashboardServiceSalesRankResponse)
+def read_dashboard_service_sales_rank(
+    districtName: str = Query(...),
+    dongName: str | None = Query(None),
+    quarter: int = Query(...),
+    db: Session = Depends(get_db), # DB 세션을 API 엔드포인트에 자동 주입하는 기능
+):
+        service_sales_ranks = crud.get_dashboard_service_sales_rank(
+        db=db,
+        district_name=districtName,
+        dong_name=dongName,
+        quarter=quarter,
+    )
+        return DashboardServiceSalesRankResponse(serviceSalesRanks=service_sales_ranks)
   

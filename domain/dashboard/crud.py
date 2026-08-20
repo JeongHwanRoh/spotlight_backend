@@ -39,3 +39,51 @@ def get_dashboard_total_sales(
     # scalar_one() : SQLAlchemy 쿼리 결과에서 정확히 하나 값을 가져올 때 사용
     # all() 또는 scalars().all(): 여러 행을 가져올 때 사용
     return int(db.execute(stmt).scalar_one())
+
+# 2. 총 추정매출액 TOP5 업종 조회
+def get_dashboard_service_sales_rank(
+    db: Session,
+    district_name: str,
+    dong_name: str | None,
+    quarter: int,
+) -> list[dict]:
+    # 행정동이 있는 경우 -> 행정동 기준 TOP5 업종 조회
+    if dong_name:
+        stmt = (
+            select(
+                SalesSummaryByDong.service_code.label("service_code"),
+                Service.Service_name.label("service_name"),
+                func.coalesce(SalesSummaryByDong.monthly_sales_amt, 0).label("sales_amount"),
+            )
+            .join(Service, SalesSummaryByDong.service_code == Service.service_code)
+            .join(Dong, SalesSummaryByDong.dong_code == Dong.dong_code)
+            .where(Dong.dong_name == dong_name)
+            .where(SalesSummaryByDong.quarter_code == quarter)
+            .order_by(func.coalesce(SalesSummaryByDong.monthly_sales_amt, 0).desc())
+            .limit(5)
+        )
+    # 행정동이 없는 경우 -> 자치구 기준 TOP5 업종 조회
+    else:
+        stmt = (
+            select(
+                SalesSummaryByGu.service_code.label("service_code"),
+                Service.Service_name.label("service_name"),
+                func.coalesce(SalesSummaryByGu.monthly_sales_amt, 0).label("sales_amount"),
+            )
+            .join(Service, SalesSummaryByGu.service_code == Service.service_code)
+            .join(District, SalesSummaryByGu.district_code == District.district_code)
+            .where(District.district_name == district_name)
+            .where(SalesSummaryByGu.quarter_code == quarter)
+            .order_by(func.coalesce(SalesSummaryByGu.monthly_sales_amt, 0).desc())
+            .limit(5)
+        )
+
+    rows = db.execute(stmt).all()
+    return [
+        {
+            "serviceCode": row.service_code,
+            "serviceName": row.service_name,
+            "salesAmount": int(row.sales_amount or 0),
+        }
+        for row in rows
+    ]
