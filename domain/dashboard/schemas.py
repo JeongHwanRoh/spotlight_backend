@@ -14,3 +14,15 @@ class DashboardServiceSalesRankItem(BaseModel):
 
 class DashboardServiceSalesRankResponse(BaseModel):
     serviceSalesRanks: list[DashboardServiceSalesRankItem]
+
+# 3. 요일별 매출액 분포 리턴타입: int(여러 개 int를 가진 한 행)
+class DashboardWeekdaySalesItem(BaseModel):
+    monSalesAmount: int
+    tueSalesAmount: int
+    wedSalesAmount: int
+    thuSalesAmount: int
+    friSalesAmount: int
+    satSalesAmount: int
+    sunSalesAmount: int
+class DashboardWeekdaySalesResponse(BaseModel):
+    weekdaySales:DashboardWeekdaySalesItem

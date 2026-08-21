@@ -87,3 +87,95 @@ def get_dashboard_service_sales_rank(
         }
         for row in rows
     ]
+
+# 3. 요일별 매출액 분포
+def get_dashboard_weekdays_sales(
+    db: Session,
+    district_name: str,
+    service_code: str | None,
+    dong_name: str | None,
+    quarter: int, 
+)-> dict:
+    weekday_columns_by_dong = [
+        SalesSummaryByDong.mon_sales_amt,
+        SalesSummaryByDong.tue_sales_amt,
+        SalesSummaryByDong.wed_sales_amt,
+        SalesSummaryByDong.thu_sales_amt,
+        SalesSummaryByDong.fri_sales_amt,
+        SalesSummaryByDong.sat_sales_amt,
+        SalesSummaryByDong.sun_sales_amt,
+    ]
+    weekday_columns_by_gu = [
+        SalesSummaryByGu.mon_sales_amt,
+        SalesSummaryByGu.tue_sales_amt,
+        SalesSummaryByGu.wed_sales_amt,
+        SalesSummaryByGu.thu_sales_amt,
+        SalesSummaryByGu.fri_sales_amt,
+        SalesSummaryByGu.sat_sales_amt,
+        SalesSummaryByGu.sun_sales_amt,
+    ]
+
+    # 행정동이 있는 경우 -> 행정동 기준 요일별 매출액 산출
+    if dong_name:
+        stmt = (
+            select(
+                *[
+                    func.coalesce(func.sum(column), 0).label(label)
+                    for column, label in zip(
+                        weekday_columns_by_dong,
+                        [
+                            "mon_sales_amount",
+                            "tue_sales_amount",
+                            "wed_sales_amount",
+                            "thu_sales_amount",
+                            "fri_sales_amount",
+                            "sat_sales_amount",
+                            "sun_sales_amount",
+                        ],
+                    )
+                ]
+            )
+            .join(Dong, SalesSummaryByDong.dong_code == Dong.dong_code)
+            .where(Dong.dong_name == dong_name)
+            .where(SalesSummaryByDong.quarter_code == quarter)
+        )
+        if service_code:
+            stmt = stmt.where(SalesSummaryByDong.service_code == service_code)
+
+    # 행정동이 없는 경우 -> 자치구 기준 요일별 매출액 산출
+    else:
+        stmt = (
+            select(
+                *[
+                    func.coalesce(func.sum(column), 0).label(label)
+                    for column, label in zip(
+                        weekday_columns_by_gu,
+                        [
+                            "mon_sales_amount",
+                            "tue_sales_amount",
+                            "wed_sales_amount",
+                            "thu_sales_amount",
+                            "fri_sales_amount",
+                            "sat_sales_amount",
+                            "sun_sales_amount",
+                        ],
+                    )
+                ]
+            )
+            .join(District, SalesSummaryByGu.district_code == District.district_code)
+            .where(District.district_name == district_name)
+            .where(SalesSummaryByGu.quarter_code == quarter)
+        )
+        if service_code:
+            stmt = stmt.where(SalesSummaryByGu.service_code == service_code)
+
+    row = db.execute(stmt).one()
+    return {
+        "monSalesAmount": int(row.mon_sales_amount or 0),
+        "tueSalesAmount": int(row.tue_sales_amount or 0),
+        "wedSalesAmount": int(row.wed_sales_amount or 0),
+        "thuSalesAmount": int(row.thu_sales_amount or 0),
+        "friSalesAmount": int(row.fri_sales_amount or 0),
+        "satSalesAmount": int(row.sat_sales_amount or 0),
+        "sunSalesAmount": int(row.sun_sales_amount or 0),
+    }
