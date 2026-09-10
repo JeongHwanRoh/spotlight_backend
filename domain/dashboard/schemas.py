@@ -26,3 +26,25 @@ class DashboardWeekdaySalesItem(BaseModel):
     sunSalesAmount: int
 class DashboardWeekdaySalesResponse(BaseModel):
     weekdaySales:DashboardWeekdaySalesItem
+
+# 4. 시간대별 매출액 분포 리턴타입: int(여러 개 int를 가진 한 행)
+class DashboardTimeSalesItem(BaseModel):
+    t0006SalesAmount: int;
+    t0611SalesAmount: int;
+    t1114SalesAmount: int;
+    t1417SalesAmount: int;
+    t1721SalesAmount: int;
+    t2124SalesAmount: int;
+class DashboardTimeSalesResponse(BaseModel):
+    timeSales: DashboardTimeSalesItem
+
+# 5. 연령대별 매출액 분포 리턴타입: int(여러 개 int를 가진 한 행)
+class DashboardAgeSalesItem(BaseModel):
+    age10SalesAmount: int;
+    age20SalesAmount: int;
+    age30SalesAmount: int;
+    age40SalesAmount: int;
+    age50SalesAmount: int;
+    age60pSalesAmount: int;
+class DashboardAgeSalesResponse(BaseModel):
+    ageSales: DashboardAgeSalesItem

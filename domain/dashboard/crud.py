@@ -79,6 +79,7 @@ def get_dashboard_service_sales_rank(
         )
 
     rows = db.execute(stmt).all()
+    # Pydantic 응답 모델과 프런트 타입에서 쓰는 camelCase 키로 변환
     return [
         {
             "serviceCode": row.service_code,
@@ -170,6 +171,7 @@ def get_dashboard_weekdays_sales(
             stmt = stmt.where(SalesSummaryByGu.service_code == service_code)
 
     row = db.execute(stmt).one()
+    # Pydantic 응답 모델과 프런트 타입에서 쓰는 camelCase 키로 변환
     return {
         "monSalesAmount": int(row.mon_sales_amount or 0),
         "tueSalesAmount": int(row.tue_sales_amount or 0),
@@ -178,4 +180,181 @@ def get_dashboard_weekdays_sales(
         "friSalesAmount": int(row.fri_sales_amount or 0),
         "satSalesAmount": int(row.sat_sales_amount or 0),
         "sunSalesAmount": int(row.sun_sales_amount or 0),
+    }
+
+
+# 4. 시간대별 매출액 분포
+def get_dashboard_times_sales(
+    db: Session,
+    district_name: str,
+    service_code: str | None,
+    dong_name: str | None,
+    quarter: int, 
+)-> dict:
+    time_columns_by_dong = [
+        SalesSummaryByDong.t0006_sales_amt,
+        SalesSummaryByDong.t0611_sales_amt,
+        SalesSummaryByDong.t1114_sales_amt,
+        SalesSummaryByDong.t1417_sales_amt,
+        SalesSummaryByDong.t1721_sales_amt,
+        SalesSummaryByDong.t2124_sales_amt,
+    ]
+    time_columns_by_gu = [
+        SalesSummaryByGu.t0006_sales_amt,
+        SalesSummaryByGu.t0611_sales_amt,
+        SalesSummaryByGu.t1114_sales_amt,
+        SalesSummaryByGu.t1417_sales_amt,
+        SalesSummaryByGu.t1721_sales_amt,
+        SalesSummaryByGu.t2124_sales_amt,
+    ]
+
+    # 행정동이 있는 경우 -> 행정동 기준 시간대별 매출액 산출
+    if dong_name:
+        stmt = (
+            select(
+                *[
+                    func.coalesce(func.sum(column), 0).label(label)
+                    for column, label in zip(
+                        time_columns_by_dong,
+                        [
+                            "t0006_sales_amt",
+                            "t0611_sales_amt",
+                            "t1114_sales_amt",
+                            "t1417_sales_amt",
+                            "t1721_sales_amt",
+                            "t2124_sales_amt",
+                        ],
+                    )
+                ]
+            )
+            .join(Dong, SalesSummaryByDong.dong_code == Dong.dong_code)
+            .where(Dong.dong_name == dong_name)
+            .where(SalesSummaryByDong.quarter_code == quarter)
+        )
+        if service_code:
+            stmt = stmt.where(SalesSummaryByDong.service_code == service_code)
+
+    # 행정동이 없는 경우 -> 자치구 기준 시간대별 매출액 산출
+    else:
+        stmt = (
+            select(
+                *[
+                    func.coalesce(func.sum(column), 0).label(label)
+                    for column, label in zip(
+                        time_columns_by_gu,
+                        [
+                             "t0006_sales_amt",
+                             "t0611_sales_amt",
+                             "t1114_sales_amt",
+                             "t1417_sales_amt",
+                             "t1721_sales_amt",
+                             "t2124_sales_amt",
+                        ],
+                    )
+                ]
+            )
+            .join(District, SalesSummaryByGu.district_code == District.district_code)
+            .where(District.district_name == district_name)
+            .where(SalesSummaryByGu.quarter_code == quarter)
+        )
+        if service_code:
+            stmt = stmt.where(SalesSummaryByGu.service_code == service_code)
+
+    row = db.execute(stmt).one()
+    # Pydantic 응답 모델과 프런트 타입에서 쓰는 camelCase 키로 변환
+    return {
+        "t0006SalesAmount": int(row.t0006_sales_amt or 0),
+        "t0611SalesAmount": int(row.t0611_sales_amt or 0),
+        "t1114SalesAmount": int(row.t1114_sales_amt or 0),
+        "t1417SalesAmount": int(row.t1417_sales_amt or 0),
+        "t1721SalesAmount": int(row.t1721_sales_amt or 0),
+        "t2124SalesAmount": int(row.t2124_sales_amt or 0),
+    }
+
+# 5. 연령대별 매출액 분포
+def get_dashboard_age_sales(
+    db: Session,
+    district_name: str,
+    service_code: str | None,
+    dong_name: str | None,
+    quarter: int,
+)-> dict:
+    age_columns_by_dong = [
+        SalesSummaryByDong.age10_sales_amt,
+        SalesSummaryByDong.age20_sales_amt,
+        SalesSummaryByDong.age30_sales_amt,
+        SalesSummaryByDong.age40_sales_amt,
+        SalesSummaryByDong.age50_sales_amt,
+        SalesSummaryByDong.age60p_sales_amt,
+    ]
+    age_columns_by_gu = [
+        SalesSummaryByGu.age10_sales_amt,
+        SalesSummaryByGu.age20_sales_amt,
+        SalesSummaryByGu.age30_sales_amt,
+        SalesSummaryByGu.age40_sales_amt,
+        SalesSummaryByGu.age50_sales_amt,
+        SalesSummaryByGu.age60p_sales_amt,
+    ]
+
+    # 행정동이 있는 경우 -> 행정동 기준 연령대별 매출액 산출
+    if dong_name:
+        stmt = (
+            select(
+                *[
+                    func.coalesce(func.sum(column), 0).label(label)
+                    for column, label in zip(
+                        age_columns_by_dong,
+                        [
+                            "age10_sales_amt",
+                            "age20_sales_amt",
+                            "age30_sales_amt",
+                            "age40_sales_amt",
+                            "age50_sales_amt",
+                            "age60p_sales_amt",
+                        ],
+                    )
+                ]
+            )
+            .join(Dong, SalesSummaryByDong.dong_code == Dong.dong_code)
+            .where(Dong.dong_name == dong_name)
+            .where(SalesSummaryByDong.quarter_code == quarter)
+        )
+        if service_code:
+            stmt = stmt.where(SalesSummaryByDong.service_code == service_code)
+
+    # 행정동이 없는 경우 -> 자치구 기준 연령대별 매출액 산출
+    else:
+        stmt = (
+            select(
+                *[
+                    func.coalesce(func.sum(column), 0).label(label)
+                    for column, label in zip(
+                        age_columns_by_gu,
+                        [
+                            "age10_sales_amt",
+                            "age20_sales_amt",
+                            "age30_sales_amt",
+                            "age40_sales_amt",
+                            "age50_sales_amt",
+                            "age60p_sales_amt",
+                        ],
+                    )
+                ]
+            )
+            .join(District, SalesSummaryByGu.district_code == District.district_code)
+            .where(District.district_name == district_name)
+            .where(SalesSummaryByGu.quarter_code == quarter)
+        )
+        if service_code:
+            stmt = stmt.where(SalesSummaryByGu.service_code == service_code)
+
+    row = db.execute(stmt).one()
+    # Pydantic 응답 모델과 프런트 타입에서 쓰는 camelCase 키로 변환
+    return {
+        "age10SalesAmount": int(row.age10_sales_amt or 0),
+        "age20SalesAmount": int(row.age20_sales_amt or 0),
+        "age30SalesAmount": int(row.age30_sales_amt or 0),
+        "age40SalesAmount": int(row.age40_sales_amt or 0),
+        "age50SalesAmount": int(row.age50_sales_amt or 0),
+        "age60pSalesAmount": int(row.age60p_sales_amt or 0),
     }
