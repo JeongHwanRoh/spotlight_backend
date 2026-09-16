@@ -48,3 +48,15 @@ class DashboardAgeSalesItem(BaseModel):
     age60pSalesAmount: int;
 class DashboardAgeSalesResponse(BaseModel):
     ageSales: DashboardAgeSalesItem
+
+# 6. 사이드바 TOP5 업종 조회 리턴타입: list(분기별/시간대별/연령대별 공통)
+class SidebarServiceRankItem(BaseModel):
+    serviceCode: str
+    serviceName: str
+    salesAmount: int
+    totalStoreCnt: int
+    openRate: float
+    closeRate: float
+
+class SidebarServiceRankResponse(BaseModel):
+    sidebarServiceRanks: list[SidebarServiceRankItem]

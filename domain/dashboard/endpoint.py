@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends, Query
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from db.database import get_db
 from domain.dashboard import crud
-from domain.dashboard.schemas import DashboardServiceSalesRankResponse, DashboardTotalSalesResponse,DashboardWeekdaySalesResponse,DashboardTimeSalesResponse,DashboardAgeSalesResponse
+from domain.dashboard.schemas import DashboardServiceSalesRankResponse, DashboardTotalSalesResponse,DashboardWeekdaySalesResponse,DashboardTimeSalesResponse,DashboardAgeSalesResponse, SidebarServiceRankResponse
 
 # API Router 지정 
 router = APIRouter(
@@ -100,3 +102,34 @@ def read_dashboard_age_sales(
 
         )
         return DashboardAgeSalesResponse(ageSales=age_sales)
+
+# 6. 사이드바 TOP5 업종 조회 API (분기별/시간대별/연령대별 공통)
+@router.get("/sidebarServiceRank", response_model=SidebarServiceRankResponse)
+def read_sidebar_service_rank(
+    districtName: str = Query(...),
+    dongName: str | None = Query(None),
+    quarter: int = Query(...),
+    rankingBasis: Literal["quarter", "time", "age"] = Query(...),
+    timeCode: str | None = Query(None),
+    ageCode: str | None = Query(None),
+    db: Session = Depends(get_db), # DB 세션을 API 엔드포인트에 자동 주입하는 기능
+):
+        if rankingBasis == "time" and not timeCode:
+            raise HTTPException(status_code=400, detail="rankingBasis가 'time'이면 timeCode가 필요합니다.")
+        if rankingBasis == "age" and not ageCode:
+            raise HTTPException(status_code=400, detail="rankingBasis가 'age'이면 ageCode가 필요합니다.")
+
+        try:
+            sidebar_service_ranks = crud.get_sidebar_service_rank(
+                db=db,
+                district_name=districtName,
+                dong_name=dongName,
+                quarter=quarter,
+                ranking_basis=rankingBasis,
+                time_code=timeCode,
+                age_code=ageCode,
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+        return SidebarServiceRankResponse(sidebarServiceRanks=sidebar_service_ranks)
