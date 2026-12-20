@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 from db.database import get_db
 from domain.dashboard.endpoint import router as dashboard_router
+from domain.chatbot.endpoint import router as chatbot_router
 
 
 app = FastAPI(title="Spotlight API")
@@ -24,6 +25,9 @@ app.add_middleware(
 
 # 대시보드 관련 API Router 등록
 app.include_router(dashboard_router)
+
+# 챗봇 관련 API Router 등록
+app.include_router(chatbot_router)
 
 @app.get("/")
 def read_root():
