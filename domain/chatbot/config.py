@@ -4,9 +4,7 @@
 - OPENAI_API_KEY, CHATBOT_MODEL 은 backend/.env 에서 읽는다. (.env.example 참고)
 """
 import os
-
 from dotenv import load_dotenv
-
 load_dotenv()
 
 

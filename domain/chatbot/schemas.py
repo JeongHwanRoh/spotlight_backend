@@ -1,22 +1,30 @@
-"""챗봇 요청/응답 및 tool 인자 스키마 (목차작성 AI 의 models.py 역할)"""
+"""챗봇 요청/응답 및 tool 인자 스키마 
+Task 구조 정의
+1. 출력 형식의 강제 : pydantic 모델을 사용하여 구조화함.
+2. 선택지에 대한 안내문에 적힌 각 에이전트 설명
+
+"""
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from typing_extensions import TypedDict
 
 # ---------------------------------------------------------------------------
 # 1. API 요청/응답 스키마 (프런트 타입과 맞춰 camelCase 사용 — dashboard 스키마와 동일한 규칙)
 # ---------------------------------------------------------------------------
 
-
+# 대화 메시지 1건 (사용자 또는 어시스턴트)
+# DB 에 저장하지 않으므로 프런트가 대화 기록을 들고 있다가 매 요청마다 보낸다.
 class ChatMessage(BaseModel):
-    """대화 메시지 1건. DB 에 저장하지 않으므로 프런트가 대화 기록을 들고 있다가 매 요청마다 보낸다."""
+
 
     role: Literal["user", "assistant"]
-    content: str = Field(..., min_length=1, max_length=2000)
+    content: str = Field(..., min_length=1, max_length=3000)
 
-
+# 대화 맥락
+# 챗봇 지역 설정 화면·대시보드에서 선택된 맥락. 모두 선택값.
 class ChatContext(BaseModel):
-    """챗봇 지역 설정 화면(UI-11)·대시보드에서 선택된 맥락. 모두 선택값."""
+
 
     districtName: str | None = None
     dongName: str | None = None
@@ -24,17 +32,13 @@ class ChatContext(BaseModel):
     serviceName: str | None = None
 
 
+# 챗봇 요청 스키마
 class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(..., min_length=1)
     context: ChatContext | None = None
 
-
-class ToolCallTrace(BaseModel):
-    """디버깅용: 이번 응답에서 LLM 이 어떤 tool 을 어떤 인자로 호출했는지"""
-
-    name: str
-    args: dict
-
+# 챗봇 응답 스키마
+ToolCallTrace = TypedDict("ToolCallTrace", {"name": str, "args": dict})
 
 class ChatResponse(BaseModel):
     answer: str
@@ -47,7 +51,7 @@ class ChatResponse(BaseModel):
 
 CodeKind = Literal["district", "dong", "service", "all"]
 
-
+# 입력값 검증 ->검색 도구에 전달할 입력값의 형식과 검증 규칙을 정의
 class LookupCodeInput(BaseModel):
     keyword: str = Field(
         ...,

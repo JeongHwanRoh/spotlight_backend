@@ -3,7 +3,7 @@ import logging
 from fastapi import APIRouter, HTTPException
 
 from domain.chatbot import service
-from domain.chatbot.graph import ChatbotConfigError
+from domain.chatbot.workflow import ChatbotConfigError
 from domain.chatbot.schemas import ChatRequest, ChatResponse
 
 logger = logging.getLogger(__name__)

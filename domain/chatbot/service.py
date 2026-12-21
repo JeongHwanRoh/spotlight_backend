@@ -6,10 +6,10 @@
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
 from domain.chatbot.config import ChatbotConfig
-from domain.chatbot.graph import get_chat_graph
+from domain.chatbot.workflow import get_chat_graph
 from domain.chatbot.schemas import ChatContext, ChatMessage, ChatResponse, ToolCallTrace
 
-
+# 프런트에서 받은 메시지를 LangChain 메시지로 변환하는  함수
 def _to_langchain(messages: list[ChatMessage]) -> list[BaseMessage]:
     converted: list[BaseMessage] = []
     for m in messages[-ChatbotConfig.MAX_HISTORY:]:
@@ -17,8 +17,8 @@ def _to_langchain(messages: list[ChatMessage]) -> list[BaseMessage]:
     return converted
 
 
+# AIMessage.content 가 문자열이 아닌 블록 리스트로 오는 모델도 있어 텍스트만 모으는 함수
 def _text_of(message: BaseMessage) -> str:
-    """AIMessage.content 가 문자열이 아닌 블록 리스트로 오는 모델도 있어 텍스트만 모은다."""
     content = message.content
     if isinstance(content, str):
         return content
@@ -26,12 +26,12 @@ def _text_of(message: BaseMessage) -> str:
         block.get("text", "") if isinstance(block, dict) else str(block) for block in content
     )
 
-
+# 프런트에서 받은 메시지를 LangChain 메시지로 변환하고, LangGraph를 실행하여 AI 답변과 tool 호출 이력을 반환한다.
 def run_chat(messages: list[ChatMessage], context: ChatContext | None) -> ChatResponse:
     history = _to_langchain(messages)
 
     result = get_chat_graph().invoke(
-        {"messages": history, "context": context.model_dump(exclude_none=True) if context else {}},
+        {"messages": history, "context": context.model_dump(exclude_none=True) if context else {}}, # model_dump로 context를 dict로 변환하고 context가 없으면 빈 딕셔너리 반환
         config={"recursion_limit": ChatbotConfig.RECURSION_LIMIT},
     )
 

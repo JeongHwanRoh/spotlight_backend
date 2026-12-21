@@ -3,6 +3,7 @@
 여기서는 SELECT 만 하고, 문장 생성·해석은 LLM 에 맡긴다.
 모델은 dashboard 도메인의 ORM 모델을 그대로 재사용한다.
 """
+
 import re
 
 from sqlalchemy import case, func, or_, select
@@ -21,31 +22,38 @@ _SERVICE_CODE = re.compile(r"^[A-Z]{2}\d{6}$")
 _NOISE_SUFFIXES = ("업종코드", "업종", "코드", "가게")
 
 
+# ---------------------------------------------------------------------------
+# 0. 유틸리티 함수
+# ---------------------------------------------------------------------------
+
+# 공백 제거 + 영문 대문자화 (코드 비교용)
 def _normalize(keyword: str) -> str:
-    """공백 제거 + 영문 대문자화 (코드 비교용)"""
-    kw = re.sub(r"\s+", "", keyword or "")
-    for suffix in _NOISE_SUFFIXES:
+    kw = re.sub(r"\s+", "", keyword or "") # keyword가 빈 문자열인 경우 ""로 대체
+    for suffix in _NOISE_SUFFIXES:  # 불필요한 접미사(노이즈) 1회 제거
         if kw.endswith(suffix) and len(kw) > len(suffix):
             kw = kw[: -len(suffix)]
             break
-    return kw.upper() if re.fullmatch(r"[A-Za-z]{2}\d{6}", kw) else kw
+    return kw.upper() if re.fullmatch(r"[A-Za-z]{2}\d{6}", kw) else kw # 영문자 2자리 + 숫자 6자리 패턴일때만 대문자 변환
 
 
+
+# 지역 검색어 패턴 생성 함수
+"""
+'성수동' 은 실제 행정동명이 '성수1가1동', '성수2가3동' 등이라 그대로는 검색되지 않는다.
+그래서 끝의 '동'/'구' 를 뗀 어간('성수')도 함께 검색한다.
+단, '중구'처럼 2글자는 어간('중')이 너무 넓어지므로 3글자 이상일 때만 뗀다.
+"""
 def _region_patterns(kw: str) -> list[str]:
-    """지역 검색어 패턴.
 
-    '성수동' 은 실제 행정동명이 '성수1가1동', '성수2가3동' 등이라 그대로는 검색되지 않는다.
-    그래서 끝의 '동'/'구' 를 뗀 어간('성수')도 함께 검색한다.
-    단, '중구'처럼 2글자는 어간('중')이 너무 넓어지므로 3글자 이상일 때만 뗀다.
-    """
     patterns = [kw]
     if len(kw) >= 3 and kw[-1] in ("동", "구"):
         patterns.append(kw[:-1])
     return patterns
 
 
+# 업종 검색어 패턴 생성 함수
+# 업종 검색어 패턴: 원문 + 별칭(SERVICE_ALIASES)
 def _service_patterns(kw: str) -> list[str]:
-    """업종 검색어 패턴: 원문 + 별칭(SERVICE_ALIASES)"""
     patterns = [kw]
     for alias in SERVICE_ALIASES.get(kw, []):
         if alias not in patterns:
@@ -53,15 +61,18 @@ def _service_patterns(kw: str) -> list[str]:
     return patterns
 
 
+# 정렬 우선순위 생성 함수
+# 정확히 일치 → 앞부분 일치 → 그 외 순으로 정렬
 def _rank(column, patterns: list[str]):
-    """정확히 일치 → 앞부분 일치 → 그 외 순으로 정렬"""
     return case(
-        (column.in_(patterns), 0),
+        (column.in_(patterns), 0), 
         (or_(*[column.startswith(p, autoescape=True) for p in patterns]), 1),
         else_=2,
     )
 
-
+# ---------------------------------------------------------------------------
+# 1. 자치구 검색 함수
+# ---------------------------------------------------------------------------
 def _search_districts(db: Session, kw: str, limit: int) -> list[dict]:
     if _DISTRICT_CODE.match(kw):
         cond = District.district_code == kw
@@ -81,7 +92,9 @@ def _search_districts(db: Session, kw: str, limit: int) -> list[dict]:
         for r in db.execute(stmt).all()
     ]
 
-
+# ---------------------------------------------------------------------------
+# 2. 행정동 검색 함수
+# ---------------------------------------------------------------------------
 def _search_dongs(db: Session, kw: str, limit: int) -> list[dict]:
     if _DONG_CODE.match(kw):
         cond = Dong.dong_code == kw
@@ -109,6 +122,9 @@ def _search_dongs(db: Session, kw: str, limit: int) -> list[dict]:
     ]
 
 
+# ---------------------------------------------------------------------------
+# 3. 업종 검색 함수
+# ---------------------------------------------------------------------------
 def _search_services(db: Session, kw: str, limit: int) -> list[dict]:
     # 주의: dashboard 모델에서 업종명 속성명이 'Service_name'(대문자 S)으로 정의되어 있다.
     name_col = Service.Service_name
@@ -128,13 +144,10 @@ def _search_services(db: Session, kw: str, limit: int) -> list[dict]:
     return [{"type": "service", "code": r.service_code, "name": r.name} for r in db.execute(stmt).all()]
 
 
-def search_codes(
-    db: Session,
-    keyword: str,
-    kind: CodeKind = "all",
-    limit: int = ChatbotConfig.SEARCH_LIMIT,
-) -> dict:
-    """자치구/행정동/업종 이름 ↔ 코드 매핑 검색
+# ---------------------------------------------------------------------------
+# 4. 자치구/행정동/업종 이름 ↔ 코드 매핑 검색 함수
+# ---------------------------------------------------------------------------
+"""자치구/행정동/업종 이름 ↔ 코드 매핑 검색
 
     Args:
         keyword: 이름 또는 코드 ('성수동', '강남구', '카페', 'CS100010', '11200650' 등)
@@ -145,7 +158,14 @@ def search_codes(
         {"keyword", "kind", "results": [...], "truncated": bool, "note": str | None}
         - results 의 각 항목은 type(district/dong/service), code, name 을 갖고
           행정동은 소속 자치구(district_code, district_name)를 함께 갖는다.
-    """
+""" 
+def search_codes(
+    db: Session,
+    keyword: str,
+    kind: CodeKind = "all",
+    limit: int = ChatbotConfig.SEARCH_LIMIT,
+) -> dict:
+
     kw = _normalize(keyword)
     if not kw:
         return {"keyword": keyword, "kind": kind, "results": [], "truncated": False, "note": "검색어가 비어 있습니다."}

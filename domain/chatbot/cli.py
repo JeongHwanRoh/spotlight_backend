@@ -1,4 +1,4 @@
-"""챗봇 로컬 테스트용 CLI (목차작성 AI 의 main.py 역할)
+"""챗봇 로컬 테스트용 CLI (CLI 기반 챗봇의 main.py 역할)
 
 backend 폴더에서 실행한다.
 
@@ -41,7 +41,7 @@ def chat_loop() -> None:
         response = run_chat(history, context)
 
         for call in response.toolCalls:
-            print(f"   🔧 {call.name}({json.dumps(call.args, ensure_ascii=False)})")
+            print(f"   🔧 {call['name']}({json.dumps(call['args'], ensure_ascii=False)})")
         print(f"🤖 AI   : {response.answer}")
         history.append(ChatMessage(role="assistant", content=response.answer))
 

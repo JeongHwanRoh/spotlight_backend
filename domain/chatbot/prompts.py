@@ -26,7 +26,7 @@ SYSTEM_PROMPT_TEMPLATE = """\
 현재 시각: {now}
 """
 
-
+# 선택된 지역·업종 맥락을 문자열로 변환하는 내부 함수
 def _format_context(context: dict | None) -> str:
     if not context:
         return "- 선택된 지역·업종 없음"
@@ -43,7 +43,7 @@ def _format_context(context: dict | None) -> str:
     lines.append("- 사용자가 '이 동네', '여기', '이 업종'이라고 하면 위 맥락을 가리킨다.")
     return "\n".join(lines)
 
-
+# 시스템 프롬프트 생성 함수
 def build_system_prompt(context: dict | None) -> str:
     return SYSTEM_PROMPT_TEMPLATE.format(
         context_lines=_format_context(context),
